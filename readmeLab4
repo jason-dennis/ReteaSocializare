@@ -1,0 +1,200 @@
+README - Lab 4:
+=========================================================================================
+
+
+1. Loops replaced with streams (before / after)
+-----------------------------------------------
+
+1) Class: UserService, method: removeUser
+   Stream operations: stream, filter, collect(Collectors.toList()), forEach
+
+   Before:
+        for (Friendship friendship : friendshipRepository.findAll()) {
+            if (friendship.contains(id)) {
+                friendshipRepository.delete(friendship.getId());
+                publisher.notifyFriendshipRemoved(friendship.getUser1Id(), friendship.getUser2Id());
+            }
+        }
+
+   After:
+        List<Friendship> friendshipsToRemove = friendshipRepository.findAll().stream()
+                .filter(friendship -> friendship.contains(id))
+                .collect(Collectors.toList());
+        friendshipsToRemove.forEach(friendship -> {
+            friendshipRepository.delete(friendship.getId());
+            publisher.notifyFriendshipRemoved(friendship.getUser1Id(), friendship.getUser2Id());
+        });
+
+
+2) Class: FriendshipService, method: ensureFriendshipsAreConsistent
+   Stream operations: stream, filter, findFirst, ifPresent (Optional)
+
+   Before:
+        for (Friendship friendship : friendshipRepository.findAll()) {
+            if (userRepository.findById(friendship.getUser1Id()).isEmpty()
+                    || userRepository.findById(friendship.getUser2Id()).isEmpty()) {
+                throw new EntityNotFoundException("Friendship " + friendship.getUser1Id() + " - "
+                        + friendship.getUser2Id() + " refers to a user that does not exist.");
+            }
+        }
+
+   After:
+        friendshipRepository.findAll().stream()
+                .filter(friendship -> userRepository.findById(friendship.getUser1Id()).isEmpty()
+                        || userRepository.findById(friendship.getUser2Id()).isEmpty())
+                .findFirst()
+                .ifPresent(friendship -> {
+                    throw new EntityNotFoundException("Friendship " + friendship.getUser1Id() + " - "
+                            + friendship.getUser2Id() + " refers to a user that does not exist.");
+                });
+
+
+3) Class: NetworkService, method: mostSociableCommunity (through the new method toUsers)
+   Stream operations: stream, map, flatMap, collect(Collectors.toList())
+
+   Before:
+        List<User> users = new ArrayList<>();
+        for (Long id : strategy.mostSociableCommunity()) {
+            userRepository.findById(id).ifPresent(users::add);
+        }
+        return users;
+
+   After:
+        return toUsers(strategy.mostSociableCommunity());
+
+        private List<User> toUsers(Collection<Long> ids) {
+            return ids.stream()
+                    .map(userRepository::findById)
+                    .flatMap(Optional::stream)
+                    .collect(Collectors.toList());
+        }
+
+
+4) Class: BfsCommunityStrategy, method: mostSociableCommunity
+   Stream operations: stream, map, max, map (Optional), orElse
+
+   Before:
+        Set<Long> best = Collections.emptySet();
+        int bestLength = -1;
+        for (Set<Long> component : findComponents()) {
+            int length = longestPathCalculator.longestPath(component, adjacency);
+            if (length > bestLength) {
+                bestLength = length;
+                best = component;
+            }
+        }
+        return best;
+
+   After:
+        return findComponents().stream()
+                .map(component -> Map.entry(component, longestPathCalculator.longestPath(component, adjacency)))
+                .max(Map.Entry.comparingByValue())
+                .map(Map.Entry::getKey)
+                .orElse(Collections.emptySet());
+
+
+5) Class: FileRepository, method: loadFromFile
+   Stream operations: Files.lines, collect(Collectors.toList()), IntStream.range, filter, forEach
+
+   Before:
+        try (BufferedReader reader = Files.newBufferedReader(filePath)) {
+            String line;
+            int lineNumber = 0;
+            while ((line = reader.readLine()) != null) {
+                lineNumber++;
+                if (line.isBlank()) {
+                    continue;
+                }
+                try {
+                    E entity = lineToEntity(line.trim());
+                    validator.validate(entity);
+                    super.save(entity);
+                } catch (ValidationException | DuplicateEntityException
+                         | IllegalArgumentException | DateTimeParseException e) {
+                    throw new RepositoryException("Invalid line " + lineNumber + " in " + filePath
+                            + ": " + e.getMessage(), e);
+                }
+            }
+        } catch (IOException e) {
+            throw new RepositoryException("Could not read " + filePath, e);
+        }
+
+   After:
+        try (Stream<String> stream = Files.lines(filePath)) {
+            List<String> lines = stream.collect(Collectors.toList());
+            IntStream.range(0, lines.size())
+                    .filter(index -> !lines.get(index).isBlank())
+                    .forEach(index -> loadLine(lines.get(index), index + 1));
+        } catch (IOException | UncheckedIOException e) {
+            throw new RepositoryException("Could not read " + filePath, e);
+        }
+
+2. Functional interfaces used
+-----------------------------
+
+- Validator<T> (custom, @FunctionalInterface): abstract method validate and default method
+  andThen(Validator<T> other). The new username rule (at least one digit) is written as a
+  lambda in main and composed with UserValidator through andThen, without a new class and
+  without modifying UserValidator.
+- Predicate<T>:
+  - Repository.findAll(Predicate<E> filter), a default method;
+  - UserCriteria: hasLastName, hasFirstName, usernameStartsWith return Predicate<User>;
+  - UI (searchUsers): the criteria are combined with and, or, negate and Predicate.not;
+  - filter in all streams.
+- Function<T, R>:
+  - RepositoryFactory: Map<StorageType, Function<Validator<E>, Repository<ID, E>>>, one
+    creation function per persistence type (no switch);
+  - map in streams (this::entityToLine, User::getId, this::toUsers, etc.).
+- Consumer<T>: forEach (GraphEventPublisher, BfsCommunityStrategy, printing with this::printUser).
+- Supplier<T>: orElseThrow(() -> new EntityNotFoundException(...)) in findByUsername,
+  Collectors.toCollection(ArrayList::new) in Repository.findAll(Predicate).
+- Comparator<T>: Comparator.comparing(...) for sorting, Map.Entry.comparingByValue() for max.
+- ToLongFunction, IntPredicate, IntConsumer: mapToLong(User::getId) in UserService,
+  IntStream.range(...).filter(...).forEach(...) in FileRepository.
+
+Method references :
+- static method:                              UserService::fullName (in findUsers)
+- instance method of a particular object:     this::printUser (UI), userRepository::findById (NetworkService)
+- instance method of an arbitrary object:     User::getUsername (getAllUsers), Optional::stream
+- constructor:                                ArrayList::new (Repository.findAll(Predicate))
+
+
+3. Optional in Repository
+-------------------------
+
+Choice: the Repository interface returns Optional<E> from findById instead of null.
+- InMemoryRepository.findById returns Optional.ofNullable(entities.get(id)).
+- delete never returns null: it throws EntityNotFoundException if the entity does not exist.
+- Values are extracted with orElseThrow, orElse, ifPresent, map and flatMap(Optional::stream).
+  get() is never called without a check (verified with the IntelliJ inspection).
+
+Reasons:
+- The fact that a result may be missing is visible in the method signature, not only in the
+  documentation.
+- The caller is forced to handle the "not found" case, so no NullPointerException can come
+  from a forgotten null check.
+- Optional works directly with streams (findFirst, max, flatMap(Optional::stream)).
+- It is the same approach as the AbstractRepository example from the course.
+The Javadoc of the interface and of the implementations was updated consistently.
+
+
+4. Template Method vs. Function in the file repositories
+--------------------------------------------------------
+
+Choice: Template Method was kept. FileRepository is the abstract class that contains the
+common algorithm (reading with Files.lines, writing with Files.write, validation, reporting
+corrupt lines), while the subclasses UserFileRepository and FriendshipFileRepository only
+implement the conversion between lines and entities (lineToEntity, entityToLine).
+
+Reasons:
+- The application has only two entities, so removing two subclasses would bring little benefit.
+- Future persistence work will be done on the database, not on files, so generalizing the
+  file repositories is not justified now.
+- The common algorithm is in one place, and each file format has its own clearly named class
+  that is easy to find.
+- The existing code was already tested and working; the file format from lab 3 is unchanged.
+
+Trade-off: a new entity stored in a file would need a new subclass. If the number of entities
+stored in files grew, the design would switch to a single FileRepository<ID, E> that receives
+Function<String, E> and Function<E, String> through its constructor (composition instead of
+inheritance).

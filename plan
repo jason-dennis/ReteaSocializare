@@ -1,0 +1,72 @@
+Project Structure
+
+src/
+    domain/
+        Entity - abstract
+        User
+        Friendship
+
+    repository/
+        Repository - interface
+        RepositoryFactory - factory
+        InMemoryRepository
+    service/
+        UserService
+        FriendshipService
+        NetworkService
+        observer/
+            GraphChangeListener
+            GraphEventPublisher
+        strategy/
+            StrategyFactory - factory
+            CommunityStrategy - interfata
+            BfsCommunityStrategy
+            UnionFindCommunityStrategy
+            LongestPathCalculator
+    validation/
+        Validator - interfece
+        UserValidator
+        FriendshipValidator
+    exceptions/
+        AppException - extends runtime, don t need to catch ot throw in every layer
+        ValidationException - extends appexcetion
+        EntityNotFoundException - extend app
+        DuplicateEntityException -extend app
+    ui/
+        ConsoleUI
+    Main
+
+
+
+Main
+ └─> ConsoleUI
+      ├─> UserService
+      │    ├─> UserValidator
+      │    ├─> Repository ─> users.txt, friendships.txt
+      │    └─> GraphEventPublisher ─> NetworkService ─> CommunityStrategy
+      │
+      ├─> FriendshipService
+      │    ├─> FriendshipValidator
+      │    ├─> Repository ─> friendships.txt, users.txt
+      │    └─> GraphEventPublisher ─> NetworkService ─> CommunityStrategy
+      │
+      └─> NetworkService
+           ├─> CommunityStrategy (BFS / Union-Find) ─> LongestPathCalculator
+           └─> Repository (doar citire)
+
+Design patterns:
+1. Factory
+    RepositoryFactory , StrategyFactory
+2.Strategy
+    CommunityStrategy
+3. Observer
+    GraphChangeListener (ascultătorul), GraphEventPublisher (cel care anunță),
+     NetworkService (abonatul).
+     Strategiile își țin propria structură a grafului, care trebuie ținută sincronizată cu datele.
+
+SOLID :
+S — Single Responsibility
+O — Open/Closed
+L — Liskov Substitution: orice implementare a unei interfețe poate înlocui alta
+I - Interface Segregation : interfețe mici și specifice
+D — Dependency Inversion

@@ -1,0 +1,4 @@
+1;ana;Ana;Pop
+2;mihai;Mihai;Ionescu
+ioana;Ioana;Marin
+4;andrei;Andrei;Rusu

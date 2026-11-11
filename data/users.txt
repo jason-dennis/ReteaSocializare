@@ -1,0 +1,10 @@
+1;ana1;Ana;Pop
+2;mihai2;Mihai;Ionescu
+3;ioana3;Ioana;Marin
+4;andrei4;Andrei;Rusu
+5;elena5;Elena;Dobre
+6;vlad6;Vlad;Stan
+7;maria7;Maria;Tudor
+8;radu8;Radu;Lazar
+9;cristi9;Cristian;Moldovan
+10;dan12;Dan;Grigore

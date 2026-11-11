@@ -1,0 +1,104 @@
+Readme
+
+How RepositoryFactory works
+  - It is the only class in the application that knows the concrete
+    repository classes (InMemoryRepository, UserFileRepository,
+    FriendshipFileRepository, UserDbRepository, FriendshipDbRepository).
+  - It receives AppConfig in its constructor and reads the persistence
+    type (the RepositoryType enum) only once.
+  - It has one creation method for each repository:
+      createUserRepository(validator)
+      createFriendshipRepository(validator)
+    Both return the abstract type Repository<ID, E>.
+  - Each persistence type is mapped, in an EnumMap, to the function that
+    creates the repository. Because the type is read only once, both
+    repositories are always created for the same type.
+
+What needs to change for the database:
+  In the code, only the methods of UserDbRepository and
+  FriendshipDbRepository need to be implemented. The factory already
+  creates them for repository.type=DATABASE.
+
+
+Missing file
+  The application starts with an empty repository. On the first save, the
+  file is created automatically.
+
+Corrupted or invalid line
+  Loading stops with a clear message that contains the file, the line
+  number and the reason (missing field, invalid number or date, data that
+  fails validation, duplicate). The error is a RepositoryException that
+  wraps the original exception (NumberFormatException,
+  DateTimeParseException, ValidationException, etc.) through the
+  (String message, Throwable cause) constructor. Main catches AppException
+  at startup, displays the message and closes the application cleanly,
+  without a stack trace.
+
+  Why stop instead of skipping the line: if a user line were skipped, that
+  user's friendships would remain in the friendships file pointing to a
+  user that does not exist, and the data would become inconsistent
+  without the user noticing. Stopping with a clear message forces the user
+  to fix the file, so the application only starts with correct data.
+
+  Also at startup, FriendshipService checks that every loaded friendship
+  has both users existing.
+
+
+SOLID
+    S - Single Responsibility
+      Each class has a single reason to change: entities hold data,
+      validators validate, repositories store, services contain the logic,
+      ConsoleUI reads and displays, AppConfig reads the configuration,
+      LongestPathCalculator computes the longest path.
+
+    O - Open/Closed
+      New functionality is added through new classes, without modifying the
+      existing ones: file storage was added through FileRepository and its
+      subclasses; a new community strategy means a new class and an entry
+      in StrategyFactory; a new listener subscribes to GraphEventPublisher
+      without modifying the services.
+
+    L - Liskov Substitution
+      Any implementation can replace another without the rest of the
+      program behaving differently: InMemoryRepository and FileRepository
+      keep the same behavior (same results and exceptions), and
+      BfsCommunityStrategy and UnionFindCommunityStrategy can be switched
+      from the menu and give the same results.
+
+    D - Dependency Inversion
+      Classes depend on abstractions, received through the constructor:
+      services receive Repository and Validator, NetworkService works with
+      CommunityStrategy, GraphEventPublisher holds GraphChangeListener.
+      All objects are created and connected in a single place, in Main.
+
+Patterns
+    Factory
+      RepositoryFactory creates the repositories based on the type in the
+      configuration; StrategyFactory creates the community strategies based
+      on StrategyType. The rest of the application receives only the
+      interfaces.
+
+    Template Method
+      FileRepository contains the general algorithm for working with the
+      file (reading line by line, validation, rewriting after every change)
+      and leaves the specific steps abstract: lineToEntity and
+      entityToLine. UserFileRepository and FriendshipFileRepository only
+      fill in these steps.
+
+    Strategy
+      CommunityStrategy, with the implementations BfsCommunityStrategy and
+      UnionFindCommunityStrategy. NetworkService uses the current strategy
+      without knowing which algorithm runs, and the strategy can be changed
+      from the menu, at runtime.
+
+    Decorator
+      Appears in the character streams in FileRepository:
+      Files.newBufferedReader and Files.newBufferedWriter return a
+      BufferedReader / BufferedWriter that decorates a base reader / writer,
+      adding buffering and the readLine and newLine operations.
+
+    Observer
+      UserService and FriendshipService announce changes through
+      GraphEventPublisher; NetworkService is subscribed and forwards the
+      events to the current strategy, which keeps its graph structure
+      synchronized.
