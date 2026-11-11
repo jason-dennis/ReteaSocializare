@@ -129,7 +129,8 @@ public class UserService {
      */
     private boolean usernameExists(String username) {
         return userRepository.findAll().stream()
-                .anyMatch(user -> user.getUsername().equalsIgnoreCase(username));
+                .map(User::getUsername)
+                .anyMatch(username::equalsIgnoreCase);
     }
 
     /**
