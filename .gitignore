@@ -34,3 +34,4 @@ src/main/resources/config.properties
 .gradle/
 build/
 .idea/
+*.iml
