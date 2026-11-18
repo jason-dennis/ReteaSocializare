@@ -35,7 +35,7 @@ public class RepositoryFactory {
     public RepositoryFactory(AppConfig config) {
         this.type = config.getStorageType();
 
-        userCreators.put(StorageType.MEMORY, validator -> new InMemoryRepository<>());
+        userCreators.put(StorageType.MEMORY, validator -> new UserInMemoryRepository());
         userCreators.put(StorageType.FILE,
                 validator -> new UserFileRepository(config.getRequired("file.users"), validator));
         userCreators.put(StorageType.DATABASE,

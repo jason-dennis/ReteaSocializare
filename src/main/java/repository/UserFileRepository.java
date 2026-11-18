@@ -1,12 +1,15 @@
 package repository;
 
 import domain.User;
+import exceptions.ValidationException;
 import validation.Validator;
 
 /**
  * Stores users in a text file, one per line, in the format: id;username;firstName;lastName
+ * A new user saved without an id receives the largest stored id plus one.
  */
 public class UserFileRepository extends FileRepository<Long, User> {
+    private static final String SEPARATOR = ";";
 
     /**
      * Creates the repository and loads the users from the file.
@@ -16,6 +19,46 @@ public class UserFileRepository extends FileRepository<Long, User> {
      */
     public UserFileRepository(String filePath, Validator<User> validator) {
         super(filePath, validator);
+    }
+
+    /**
+     * Saves a new user and updates the file.
+     * The fields of a line are separated by ';', so the username and the names cannot contain it.
+     *
+     * @param entity the user to save
+     * @throws ValidationException      if the username or a name contains ';'
+     * @throws IllegalArgumentException if the user is null
+     */
+    @Override
+    public void save(User entity) {
+        if (entity != null && (containsSeparator(entity.getUsername())
+                || containsSeparator(entity.getFirstName()) || containsSeparator(entity.getLastName()))) {
+            throw new ValidationException("The file storage does not accept ';' in usernames or names.");
+        }
+        super.save(entity);
+    }
+
+    /**
+     * Checks whether a text contains the field separator of the file.
+     *
+     * @param text the text to check
+     * @return true if the text is not null and contains ';'
+     */
+    private static boolean containsSeparator(String text) {
+        return text != null && text.contains(SEPARATOR);
+    }
+
+    /**
+     * Returns the id for a new user: the largest stored id plus one, or 1 if there are no users.
+     *
+     * @return the new id
+     */
+    @Override
+    protected Long generateId() {
+        return findAll().stream()
+                .mapToLong(User::getId)
+                .max()
+                .orElse(0) + 1;
     }
 
     /**

@@ -4,12 +4,13 @@ import domain.User;
 import exceptions.ValidationException;
 
 /**
- * Validates users: the identifier must exist, the username must have
- * at least 3 characters, and the first and last names must contain only letters.
+ * Validates users: the username must have at least 3 characters and contain only
+ * lowercase letters and digits, and the first and last names must not be empty.
+ * Names may contain any characters; they are stored as plain text.
+ * The id is not checked, because a new user receives it from the storage when it is saved.
  */
 public class UserValidator implements Validator<User> {
     private static final int MIN_USERNAME_LENGTH = 3;
-    private static final String LETTERS_ONLY = "\\p{L}+";
     private static final String USERNAME_PATTERN = "[a-z0-9]+";
 
     /**
@@ -27,9 +28,6 @@ public class UserValidator implements Validator<User> {
 
         StringBuilder errors = new StringBuilder();
 
-        if (user.getId() == null) {
-            errors.append("Id must not be null.\n");
-        }
         if (isBlank(user.getUsername())) {
             errors.append("Username must not be empty.\n");
         } else {
@@ -40,11 +38,11 @@ public class UserValidator implements Validator<User> {
                 errors.append("Username must contain only lowercase letters and digits.\n");
             }
         }
-        if (isBlank(user.getFirstName()) || !user.getFirstName().matches(LETTERS_ONLY)) {
-            errors.append("First name must contain only letters.\n");
+        if (isBlank(user.getFirstName())) {
+            errors.append("First name must not be empty.\n");
         }
-        if (isBlank(user.getLastName()) || !user.getLastName().matches(LETTERS_ONLY)) {
-            errors.append("Last name must contain only letters.\n");
+        if (isBlank(user.getLastName())) {
+            errors.append("Last name must not be empty.\n");
         }
 
         if (!errors.isEmpty()) {

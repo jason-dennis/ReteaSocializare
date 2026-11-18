@@ -14,7 +14,6 @@ import service.strategy.StrategyFactory.StrategyType;
 import ui.ConsoleUI;
 import validation.FriendshipValidator;
 import validation.UserValidator;
-import repository.StorageType;
 import validation.Validator;
 
 /**

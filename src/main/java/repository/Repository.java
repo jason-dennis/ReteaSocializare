@@ -61,4 +61,17 @@ public interface Repository<ID, E extends Entity<ID>> {
                 .filter(filter)
                 .collect(Collectors.toCollection(ArrayList::new));
     }
+
+    /**
+     * Updates an existing entity.
+     *
+     * @param entity the entity with the new data
+     * @return an empty Optional if the entity was updated,
+     *         or the entity if no entity with its id exists
+     * @throws IllegalArgumentException      if the entity is null
+     * @throws UnsupportedOperationException if the storage does not support updates
+     */
+    default Optional<E> update(E entity) {
+        throw new UnsupportedOperationException("Update is supported only for database storage.");
+    }
 }

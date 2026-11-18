@@ -8,7 +8,8 @@ import java.time.LocalDateTime;
 public class Friendship extends Entity<Pair<Long, Long>> {
 
     /** The date and time when the friendship was created. */
-    public final LocalDateTime friendsFrom;
+    private final LocalDateTime friendsFrom;
+
     /**
      * Creates a friendship between two users.
      *
@@ -20,6 +21,14 @@ public class Friendship extends Entity<Pair<Long, Long>> {
         friendsFrom = LocalDateTime.now();
     }
 
+    /**
+     * Creates a friendship between two users, with a known creation date.
+     * Used when a friendship is loaded from a file or from the database.
+     *
+     * @param userId1     the identifier of one user
+     * @param userId2     the identifier of the other user
+     * @param friendsFrom the date and time when the friendship was created
+     */
     public Friendship(long userId1, long userId2, LocalDateTime friendsFrom) {
         setId(new Pair<>(Math.min(userId1, userId2), Math.max(userId1, userId2)));
         this.friendsFrom = friendsFrom;

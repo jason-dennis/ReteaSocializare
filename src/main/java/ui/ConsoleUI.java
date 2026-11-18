@@ -56,10 +56,11 @@ public class ConsoleUI {
                     case "9" -> changeStrategy();
                     case "10" -> showCommunities();
                     case "11" -> searchUsers();
+                    case "12" -> updateUser();
                     case "0" -> running = false;
                     default -> System.out.println("Invalid option.");
                 }
-            } catch (AppException e) {
+            } catch (AppException | UnsupportedOperationException e) {
                 System.out.println("Error: " + e.getMessage());
             }
         }
@@ -81,6 +82,7 @@ public class ConsoleUI {
         System.out.println("9. Change community strategy");
         System.out.println("10. Show all communities");
         System.out.println("11. Search users");
+        System.out.println("12. Update user");
         System.out.println("0. Exit");
     }
 
@@ -174,6 +176,19 @@ public class ConsoleUI {
         String lastName = readString("Last name: ");
         Long id = userService.addUser(username, firstName, lastName);
         System.out.println("User added with id " + id + ".");
+    }
+
+    /**
+     * Reads the username of an existing user and its new data, and updates the user.
+     */
+    private void updateUser() {
+        String username = readString("Current username: ");
+        Long id = userService.findByUsername(username).getId();
+        String newUsername = readString("New username: ");
+        String firstName = readString("New first name: ");
+        String lastName = readString("New last name: ");
+        User updated = userService.updateUser(id, newUsername, firstName, lastName);
+        System.out.println("Updated: " + updated);
     }
 
     /**
