@@ -2,18 +2,37 @@ package repository;
 
 import domain.Friendship;
 import domain.Pair;
+import exceptions.DuplicateEntityException;
+import exceptions.EntityNotFoundException;
 import validation.Validator;
 
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
 /**
- * Skeleton of the database repository for friendships.
- * It receives the validator and the connection parameters, but the operations
- * are not implemented yet; they will use JDBC in lab 4.
+ * Repository for friendships stored in a PostgreSQL database, accessed through JDBC.
+ * A friendship is identified by the pair of user ids, stored with the smaller id first.
+ * Every operation opens its own connection.
  */
 public class FriendshipDbRepository implements Repository<Pair<Long, Long>, Friendship> {
-    private static final String NOT_IMPLEMENTED = "Database persistence for friendships is not implemented yet.";
+    private static final String UNIQUE_VIOLATION = "23505";
+    private static final String INSERT =
+            "INSERT INTO friendships (id1, id2, friends_from) VALUES (?, ?, ?)";
+    private static final String UPDATE =
+            "UPDATE friendships SET friends_from = ? WHERE id1 = ? AND id2 = ?";
+    private static final String DELETE =
+            "DELETE FROM friendships WHERE id1 = ? AND id2 = ? RETURNING id1, id2, friends_from";
+    private static final String FIND_BY_ID =
+            "SELECT id1, id2, friends_from FROM friendships WHERE id1 = ? AND id2 = ?";
+    private static final String FIND_ALL =
+            "SELECT id1, id2, friends_from FROM friendships ORDER BY id1, id2";
 
     private final Validator<Friendship> validator;
     private final String url;
@@ -36,48 +55,185 @@ public class FriendshipDbRepository implements Repository<Pair<Long, Long>, Frie
     }
 
     /**
-     * Not implemented yet.
+     * Saves a new friendship.
      *
      * @param entity the friendship to save
-     * @throws UnsupportedOperationException always
+     * @throws IllegalArgumentException        if the friendship is null
+     * @throws exceptions.ValidationException  if the friendship is invalid
+     * @throws DuplicateEntityException        if the friendship already exists
+     * @throws exceptions.RepositoryException  if the database cannot be accessed or a user does not exist
      */
     @Override
     public void save(Friendship entity) {
-        throw new UnsupportedOperationException(NOT_IMPLEMENTED);
+        requireNonNull(entity, "Friendship must not be null.");
+        validator.validate(entity);
+        try (Connection connection = getConnection();
+             PreparedStatement statement = connection.prepareStatement(INSERT)) {
+            statement.setLong(1, entity.getUser1Id());
+            statement.setLong(2, entity.getUser2Id());
+            statement.setTimestamp(3, Timestamp.valueOf(entity.getFriendsFrom()));
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            if (UNIQUE_VIOLATION.equals(e.getSQLState())) {
+                throw new DuplicateEntityException("The friendship between " + entity.getUser1Id()
+                        + " and " + entity.getUser2Id() + " already exists.");
+            }
+            throw SqlErrorTranslator.translate(e);
+        }
     }
 
     /**
-     * Not implemented yet.
+     * Updates the date of an existing friendship.
      *
-     * @param id the id of the friendship to delete
-     * @return never returns normally
-     * @throws UnsupportedOperationException always
+     * @param entity the friendship with the new date
+     * @return an empty Optional if the friendship was updated,
+     *         or the friendship if it does not exist
+     * @throws IllegalArgumentException        if the friendship is null
+     * @throws exceptions.ValidationException  if the friendship is invalid
+     * @throws exceptions.RepositoryException  if the database cannot be accessed
+     */
+    @Override
+    public Optional<Friendship> update(Friendship entity) {
+        requireNonNull(entity, "Friendship must not be null.");
+        validator.validate(entity);
+        try (Connection connection = getConnection();
+             PreparedStatement statement = connection.prepareStatement(UPDATE)) {
+            statement.setTimestamp(1, Timestamp.valueOf(entity.getFriendsFrom()));
+            statement.setLong(2, entity.getUser1Id());
+            statement.setLong(3, entity.getUser2Id());
+            int updatedRows = statement.executeUpdate();
+            return updatedRows == 0 ? Optional.of(entity) : Optional.empty();
+        } catch (SQLException e) {
+            throw SqlErrorTranslator.translate(e);
+        }
+    }
+
+    /**
+     * Deletes the friendship with the given pair of user ids, in any order.
+     *
+     * @param id the pair of user ids
+     * @return the deleted friendship
+     * @throws IllegalArgumentException        if the pair or one of its ids is null
+     * @throws EntityNotFoundException         if the friendship does not exist
+     * @throws exceptions.RepositoryException  if the database cannot be accessed
      */
     @Override
     public Friendship delete(Pair<Long, Long> id) {
-        throw new UnsupportedOperationException(NOT_IMPLEMENTED);
+        requireValidPair(id);
+        try (Connection connection = getConnection();
+             PreparedStatement statement = connection.prepareStatement(DELETE)) {
+            setPair(statement, id);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                if (resultSet.next()) {
+                    return mapRow(resultSet);
+                }
+                throw new EntityNotFoundException("The friendship between " + id.first()
+                        + " and " + id.second() + " does not exist.");
+            }
+        } catch (SQLException e) {
+            throw SqlErrorTranslator.translate(e);
+        }
     }
 
     /**
-     * Not implemented yet.
+     * Finds the friendship with the given pair of user ids, in any order.
      *
-     * @param id the id to search for
-     * @return never returns normally
-     * @throws UnsupportedOperationException always
+     * @param id the pair of user ids
+     * @return the friendship, or an empty Optional if it does not exist
+     * @throws IllegalArgumentException        if the pair or one of its ids is null
+     * @throws exceptions.RepositoryException  if the database cannot be accessed
      */
     @Override
     public Optional<Friendship> findById(Pair<Long, Long> id) {
-        throw new UnsupportedOperationException(NOT_IMPLEMENTED);
+        requireValidPair(id);
+        try (Connection connection = getConnection();
+             PreparedStatement statement = connection.prepareStatement(FIND_BY_ID)) {
+            setPair(statement, id);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                return resultSet.next() ? Optional.of(mapRow(resultSet)) : Optional.empty();
+            }
+        } catch (SQLException e) {
+            throw SqlErrorTranslator.translate(e);
+        }
     }
 
     /**
-     * Not implemented yet.
+     * Returns all friendships.
      *
-     * @return never returns normally
-     * @throws UnsupportedOperationException always
+     * @return a new list with all friendships
+     * @throws exceptions.RepositoryException if the database cannot be accessed
      */
     @Override
     public List<Friendship> findAll() {
-        throw new UnsupportedOperationException(NOT_IMPLEMENTED);
+        try (Connection connection = getConnection();
+             PreparedStatement statement = connection.prepareStatement(FIND_ALL);
+             ResultSet resultSet = statement.executeQuery()) {
+            List<Friendship> friendships = new ArrayList<>();
+            while (resultSet.next()) {
+                friendships.add(mapRow(resultSet));
+            }
+            return friendships;
+        } catch (SQLException e) {
+            throw SqlErrorTranslator.translate(e);
+        }
+    }
+
+    /**
+     * Opens a new connection to the database.
+     *
+     * @return the connection
+     * @throws SQLException if the connection cannot be opened
+     */
+    private Connection getConnection() throws SQLException {
+        return DriverManager.getConnection(url, user, password);
+    }
+
+    /**
+     * Sets the two user ids of a pair as the first two parameters, the smaller id first.
+     *
+     * @param statement the statement
+     * @param id        the pair of user ids
+     * @throws SQLException if a parameter cannot be set
+     */
+    private void setPair(PreparedStatement statement, Pair<Long, Long> id) throws SQLException {
+        statement.setLong(1, Math.min(id.first(), id.second()));
+        statement.setLong(2, Math.max(id.first(), id.second()));
+    }
+
+    /**
+     * Creates a friendship from the current row of a result set.
+     *
+     * @param resultSet the result set, positioned on a row
+     * @return the friendship
+     * @throws SQLException if a column cannot be read
+     */
+    private Friendship mapRow(ResultSet resultSet) throws SQLException {
+        return new Friendship(resultSet.getLong("id1"), resultSet.getLong("id2"),
+                resultSet.getTimestamp("friends_from").toLocalDateTime());
+    }
+
+    /**
+     * Checks that a pair of user ids and both of its ids are not null.
+     *
+     * @param id the pair to check
+     * @throws IllegalArgumentException if the pair or one of its ids is null
+     */
+    private static void requireValidPair(Pair<Long, Long> id) {
+        requireNonNull(id, "Id must not be null.");
+        requireNonNull(id.first(), "The first user id must not be null.");
+        requireNonNull(id.second(), "The second user id must not be null.");
+    }
+
+    /**
+     * Checks that an argument is not null.
+     *
+     * @param value   the argument
+     * @param message the message of the exception
+     * @throws IllegalArgumentException if the argument is null
+     */
+    private static void requireNonNull(Object value, String message) {
+        if (value == null) {
+            throw new IllegalArgumentException(message);
+        }
     }
 }
