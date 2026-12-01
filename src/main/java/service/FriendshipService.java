@@ -5,8 +5,11 @@ import domain.Pair;
 import domain.User;
 import exceptions.DuplicateEntityException;
 import exceptions.EntityNotFoundException;
+import repository.FriendshipDbRepository;
 import repository.Repository;
 import service.observer.GraphEventPublisher;
+import util.paging.Page;
+import util.paging.Pageable;
 import validation.Validator;
 
 import java.util.List;
@@ -55,6 +58,49 @@ public class FriendshipService {
                     throw new EntityNotFoundException("Friendship " + friendship.getUser1Id() + " - "
                             + friendship.getUser2Id() + " refers to a user that does not exist.");
                 });
+    }
+
+    /**
+     * Returns the requested page of friends of a user.
+     *
+     * @param userId   the id of the user whose friends are returned
+     * @param pageable the page number and the page size
+     * @return the friends on the page and the total number of friends;
+     *         the page is empty if it comes after the last page
+     * @throws IllegalArgumentException       if userId or pageable is null, the page number
+     *                                        is negative or the page size is not positive
+     * @throws UnsupportedOperationException  if the repository does not support paging
+     *                                        (repository.type is not DATABASE)
+     * @throws exceptions.RepositoryException if the database cannot be accessed
+     */
+    public Page<User> findFriendsOnPage(Long userId, Pageable pageable) {
+        if (userId == null) {
+            throw new IllegalArgumentException("User id must not be null.");
+        }
+        checkPageable(pageable);
+        if (!(friendshipRepository instanceof FriendshipDbRepository dbRepository)) {
+            throw new UnsupportedOperationException("Paging is available only for repository.type=DATABASE.");
+        }
+        return dbRepository.findFriendsOnPage(userId, pageable);
+    }
+
+    /**
+     * Checks that a page request is valid.
+     *
+     * @param pageable the page request
+     * @throws IllegalArgumentException if pageable is null, the page number is negative
+     *                                  or the page size is not positive
+     */
+    private static void checkPageable(Pageable pageable) {
+        if (pageable == null) {
+            throw new IllegalArgumentException("Pageable must not be null.");
+        }
+        if (pageable.pageNumber() < 0) {
+            throw new IllegalArgumentException("Page number must not be negative.");
+        }
+        if (pageable.pageSize() <= 0) {
+            throw new IllegalArgumentException("Page size must be positive.");
+        }
     }
 
     /**

@@ -5,8 +5,11 @@ import domain.Pair;
 import domain.User;
 import exceptions.DuplicateEntityException;
 import exceptions.EntityNotFoundException;
+import repository.PagingRepository;
 import repository.Repository;
 import service.observer.GraphEventPublisher;
+import util.paging.Page;
+import util.paging.Pageable;
 import validation.Validator;
 
 import java.util.Comparator;
@@ -42,6 +45,45 @@ public class UserService {
         this.friendshipRepository = friendshipRepository;
         this.userValidator = userValidator;
         this.publisher = publisher;
+    }
+
+    /**
+     * Returns the requested page of users.
+     *
+     * @param pageable the page number and the page size
+     * @return the users on the page and the total number of users;
+     *         the page is empty if it comes after the last page
+     * @throws IllegalArgumentException       if pageable is null, the page number is negative
+     *                                        or the page size is not positive
+     * @throws UnsupportedOperationException  if the repository does not support paging
+     *                                        (repository.type is not DATABASE)
+     * @throws exceptions.RepositoryException if the database cannot be accessed
+     */
+    public Page<User> findAllOnPage(Pageable pageable) {
+        checkPageable(pageable);
+        if (!(userRepository instanceof PagingRepository<Long, User> pagingRepository)) {
+            throw new UnsupportedOperationException("Paging is available only for repository.type=DATABASE.");
+        }
+        return pagingRepository.findAllOnPage(pageable);
+    }
+
+    /**
+     * Checks that a page request is valid.
+     *
+     * @param pageable the page request
+     * @throws IllegalArgumentException if pageable is null, the page number is negative
+     *                                  or the page size is not positive
+     */
+    private static void checkPageable(Pageable pageable) {
+        if (pageable == null) {
+            throw new IllegalArgumentException("Pageable must not be null.");
+        }
+        if (pageable.pageNumber() < 0) {
+            throw new IllegalArgumentException("Page number must not be negative.");
+        }
+        if (pageable.pageSize() <= 0) {
+            throw new IllegalArgumentException("Page size must be positive.");
+        }
     }
 
     /**

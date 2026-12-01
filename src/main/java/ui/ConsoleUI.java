@@ -11,6 +11,10 @@ import service.strategy.StrategyFactory.StrategyType;
 import java.util.List;
 import java.util.Scanner;
 import java.util.function.Predicate;
+import util.paging.Page;
+import util.paging.Pageable;
+import java.util.function.Function;
+
 
 /**
  * Console user interface. Reads commands from the user,
@@ -22,6 +26,7 @@ public class ConsoleUI {
     private final NetworkService networkService;
     private final Scanner scanner = new Scanner(System.in);
 
+    private final int pageSize;
     /**
      * Creates the console interface.
      *
@@ -29,10 +34,11 @@ public class ConsoleUI {
      * @param friendshipService the service for friendships
      * @param networkService    the service for network-wide questions
      */
-    public ConsoleUI(UserService userService, FriendshipService friendshipService, NetworkService networkService) {
+    public ConsoleUI(UserService userService, FriendshipService friendshipService, NetworkService networkService, int pageSize) {
         this.userService = userService;
         this.friendshipService = friendshipService;
         this.networkService = networkService;
+        this.pageSize = pageSize;
     }
 
     /**
@@ -57,6 +63,8 @@ public class ConsoleUI {
                     case "10" -> showCommunities();
                     case "11" -> searchUsers();
                     case "12" -> updateUser();
+                    case "13" -> showUsersPaged();
+                    case "14" -> showFriendsPaged();
                     case "0" -> running = false;
                     default -> System.out.println("Invalid option.");
                 }
@@ -83,7 +91,61 @@ public class ConsoleUI {
         System.out.println("10. Show all communities");
         System.out.println("11. Search users");
         System.out.println("12. Update user");
+        System.out.println("13. Show Users Paged");
+        System.out.println("14. Show Friends Paged");
         System.out.println("0. Exit");
+    }
+
+    /**
+     * Shows the users page by page.
+     */
+    private void showUsersPaged() {
+        browse(userService::findAllOnPage);
+    }
+
+    /**
+     * Reads a user id and shows the friends of that user page by page.
+     */
+    private void showFriendsPaged() {
+        System.out.print("User Id: ");
+        Long userId = Long.parseLong(scanner.nextLine().trim());
+        browse(pageable -> friendshipService.findFriendsOnPage(userId, pageable));
+    }
+
+    /**
+     * Shows the pages returned by a loader and lets the user move forward and backward.
+     *
+     * @param loader returns the page for a given page request
+     * @param <E>    the type of the elements on a page
+     */
+    private <E> void browse(Function<Pageable, Page<E>> loader) {
+        int pageNumber = 0;
+        while (true) {
+            Page<E> page = loader.apply(new Pageable(pageNumber, pageSize));
+            if (page.elementsOnPage().isEmpty() && pageNumber > 0) {
+                pageNumber--;
+                continue;
+            }
+
+            int totalPages = Math.max(1, (page.totalNumberOfElements() + pageSize - 1) / pageSize);
+
+            if (page.elementsOnPage().isEmpty()) {
+                System.out.println("No Entry");
+            } else {
+                page.elementsOnPage().forEach(System.out::println);
+            }
+            System.out.println("Page " + (pageNumber + 1) + " din " + totalPages);
+            System.out.print("[n] Next  [p] Previous  [q] Quit: ");
+
+            String command = scanner.nextLine().trim();
+            if (command.equals("n") && pageNumber + 1 < totalPages) {
+                pageNumber++;
+            } else if (command.equals("p") && pageNumber > 0) {
+                pageNumber--;
+            } else if (command.equals("q")) {
+                return;
+            }
+        }
     }
 
     /**

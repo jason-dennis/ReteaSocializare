@@ -52,7 +52,8 @@ public class Main {
             NetworkService networkService = new NetworkService(userRepository, friendshipRepository, StrategyType.BFS);
             publisher.subscribe(networkService);
 
-            ConsoleUI ui = new ConsoleUI(userService, friendshipService, networkService);
+            int pageSize = Integer.parseInt(config.getRequired("page.size"));
+            ConsoleUI ui = new ConsoleUI(userService, friendshipService, networkService,pageSize);
             ui.run();
         } catch (AppException | UnsupportedOperationException e) {
             System.out.println("The application could not start: " + e.getMessage());

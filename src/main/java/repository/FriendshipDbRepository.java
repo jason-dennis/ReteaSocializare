@@ -2,8 +2,11 @@ package repository;
 
 import domain.Friendship;
 import domain.Pair;
+import domain.User;
 import exceptions.DuplicateEntityException;
 import exceptions.EntityNotFoundException;
+import util.paging.Page;
+import util.paging.Pageable;
 import validation.Validator;
 
 import java.sql.Connection;
@@ -34,6 +37,16 @@ public class FriendshipDbRepository implements Repository<Pair<Long, Long>, Frie
     private static final String FIND_ALL =
             "SELECT id1, id2, friends_from FROM friendships ORDER BY id1, id2";
 
+    private static final String FIND_FRIENDS_PAGE =
+            "SELECT u.id, u.username, u.first_name, u.last_name, COUNT(*) OVER() AS total "
+                    + "FROM friendships f "
+                    + "JOIN users u ON u.id = CASE WHEN f.id1 = ? THEN f.id2 ELSE f.id1 END "
+                    + "WHERE f.id1 = ? OR f.id2 = ? "
+                    + "ORDER BY u.id "
+                    + "LIMIT ? OFFSET ?";
+    private static final String COUNT_FRIENDS =
+            "SELECT COUNT(*) FROM friendships WHERE id1 = ? OR id2 = ?";
+
     private final Validator<Friendship> validator;
     private final String url;
     private final String user;
@@ -52,6 +65,69 @@ public class FriendshipDbRepository implements Repository<Pair<Long, Long>, Frie
         this.url = url;
         this.user = user;
         this.password = password;
+    }
+
+    /**
+     * Returns the requested page of friends of a user, ordered by id.
+     * The friends and their total number are read with a single SELECT.
+     *
+     * @param userId   the id of the user whose friends are returned
+     * @param pageable the page number and the page size
+     * @return the friends on the page and the total number of friends;
+     *         the page is empty if it comes after the last page
+     * @throws IllegalArgumentException if userId or pageable is null
+     * @throws exceptions.RepositoryException      if the database cannot be accessed
+     */
+    public Page<User> findFriendsOnPage(Long userId, Pageable pageable) {
+        if (userId == null || pageable == null) {
+            throw new IllegalArgumentException("User id and pageable must not be null.");
+        }
+        try (Connection connection = getConnection()) {
+            List<User> friends = new ArrayList<>();
+            int total = 0;
+            try (PreparedStatement statement = connection.prepareStatement(FIND_FRIENDS_PAGE)) {
+                statement.setLong(1, userId);
+                statement.setLong(2, userId);
+                statement.setLong(3, userId);
+                statement.setInt(4, pageable.pageSize());
+                statement.setLong(5, (long) pageable.pageNumber() * pageable.pageSize());
+                try (ResultSet resultSet = statement.executeQuery()) {
+                    while (resultSet.next()) {
+                        friends.add(mapUser(resultSet));
+                        total = resultSet.getInt("total");
+                    }
+                }
+            }
+
+            if (friends.isEmpty() && pageable.pageNumber() > 0) {
+                try (PreparedStatement statement = connection.prepareStatement(COUNT_FRIENDS)) {
+                    statement.setLong(1, userId);
+                    statement.setLong(2, userId);
+                    try (ResultSet resultSet = statement.executeQuery()) {
+                        resultSet.next();
+                        total = resultSet.getInt(1);
+                    }
+                }
+            }
+
+            return new Page<>(friends, total);
+        } catch (SQLException e) {
+            throw SqlErrorTranslator.translate(e);
+        }
+    }
+
+    /**
+     * Creates a user from the current row of a result set.
+     *
+     * @param resultSet the result set, positioned on a row
+     * @return the user
+     * @throws SQLException if a column cannot be read
+     */
+    private User mapUser(ResultSet resultSet) throws SQLException {
+        return new User(resultSet.getLong("id"),
+                resultSet.getString("username"),
+                resultSet.getString("first_name"),
+                resultSet.getString("last_name"));
     }
 
     /**
