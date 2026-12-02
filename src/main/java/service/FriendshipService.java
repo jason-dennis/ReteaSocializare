@@ -10,15 +10,18 @@ import repository.Repository;
 import service.observer.GraphEventPublisher;
 import util.paging.Page;
 import util.paging.Pageable;
+import util.observer.AbstractObservable;
+import util.observer.ChangeEventType;
+import util.observer.EntityChangeEvent;
 import validation.Validator;
 
 import java.util.List;
 
 /**
  * Handles the operations on friendships.
- * Every change is reported to the event publisher.
+ * Every change is reported to the event publisher and to the observers.
  */
-public class FriendshipService {
+public class FriendshipService extends AbstractObservable<EntityChangeEvent> {
     private final Repository<Pair<Long, Long>, Friendship> friendshipRepository;
     private final Repository<Long, User> userRepository;
     private final Validator<Friendship> friendshipValidator;
@@ -122,6 +125,7 @@ public class FriendshipService {
         }
         friendshipRepository.save(friendship);
         publisher.notifyFriendshipAdded(friendship.getUser1Id(), friendship.getUser2Id());
+        notifyObservers(new EntityChangeEvent(ChangeEventType.ADD));
     }
 
     /**
@@ -140,6 +144,7 @@ public class FriendshipService {
         }
         Friendship removed = friendshipRepository.delete(id);
         publisher.notifyFriendshipRemoved(removed.getUser1Id(), removed.getUser2Id());
+        notifyObservers(new EntityChangeEvent(ChangeEventType.DELETE));
         return removed;
     }
 

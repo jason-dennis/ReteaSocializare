@@ -2,6 +2,7 @@ package repository;
 
 import config.AppConfig;
 import domain.Entity;
+import domain.FriendRequest;
 import domain.Friendship;
 import domain.Pair;
 import domain.User;
@@ -11,6 +12,7 @@ import validation.Validator;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * Simple Factory for repositories. It is the only class that knows the concrete repository classes.
@@ -23,6 +25,8 @@ public class RepositoryFactory {
     private final Map<StorageType, Function<Validator<User>, Repository<Long, User>>> userCreators =
             new EnumMap<>(StorageType.class);
     private final Map<StorageType, Function<Validator<Friendship>, Repository<Pair<Long, Long>, Friendship>>> friendshipCreators =
+            new EnumMap<>(StorageType.class);
+    private final Map<StorageType, Supplier<Repository<Long, FriendRequest>>> friendRequestCreators =
             new EnumMap<>(StorageType.class);
 
     /**
@@ -48,6 +52,10 @@ public class RepositoryFactory {
         friendshipCreators.put(StorageType.DATABASE,
                 validator -> new FriendshipDbRepository(validator, config.getRequired("db.url"),
                         config.getRequired("db.user"), config.getRequired("db.password")));
+
+        friendRequestCreators.put(StorageType.DATABASE,
+                () -> new FriendRequestDbRepository(config.getRequired("db.url"),
+                        config.getRequired("db.user"), config.getRequired("db.password")));
     }
 
     /**
@@ -70,6 +78,20 @@ public class RepositoryFactory {
      */
     public Repository<Pair<Long, Long>, Friendship> createFriendshipRepository(Validator<Friendship> validator) {
         return create(friendshipCreators, validator);
+    }
+
+    /**
+     * Creates the repository for friend requests. Friend requests are stored only in the database.
+     *
+     * @return a new friend request repository
+     * @throws ConfigurationException if the type is not DATABASE or a required setting is missing
+     */
+    public Repository<Long, FriendRequest> createFriendRequestRepository() {
+        Supplier<Repository<Long, FriendRequest>> creator = friendRequestCreators.get(type);
+        if (creator == null) {
+            throw new ConfigurationException("Friend requests are supported only for repository.type=DATABASE.");
+        }
+        return creator.get();
     }
 
     /**

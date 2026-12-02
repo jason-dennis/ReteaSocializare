@@ -1,6 +1,7 @@
 plugins {
     id 'java'
     id 'application'
+    id 'org.openjfx.javafxplugin' version '0.1.0'
 }
 
 repositories {
@@ -12,12 +13,14 @@ java {
     targetCompatibility = JavaVersion.VERSION_17
 }
 
-application {
-    mainClass = 'Main'
+javafx {
+    version = '21'
+    modules = ['javafx.controls', 'javafx.fxml']
 }
 
-run {
-    standardInput = System.in
+application {
+    mainModule = 'reteasocializare'
+    mainClass = 'ui.StartApplication'
 }
 
 dependencies {

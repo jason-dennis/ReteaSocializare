@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<HBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="ui.MainController" spacing="20" prefWidth="1050" prefHeight="600">
+    <padding>
+        <Insets top="15" right="15" bottom="15" left="15"/>
+    </padding>
+
+    <!-- Left: users, page by page -->
+    <VBox spacing="10" HBox.hgrow="ALWAYS">
+        <Label text="Users" style="-fx-font-size: 16; -fx-font-weight: bold;"/>
+        <TableView fx:id="usersTable" VBox.vgrow="ALWAYS">
+            <columns>
+                <TableColumn fx:id="userIdColumn" text="Id" prefWidth="60"/>
+                <TableColumn fx:id="usernameColumn" text="Username" prefWidth="150"/>
+                <TableColumn fx:id="firstNameColumn" text="First name" prefWidth="150"/>
+                <TableColumn fx:id="lastNameColumn" text="Last name" prefWidth="150"/>
+            </columns>
+        </TableView>
+        <HBox spacing="10" alignment="CENTER">
+            <Button text="&lt; Previous" onAction="#handleUsersPrevious"/>
+            <Label fx:id="usersPageLabel" text="Page 1 of 1"/>
+            <Button text="Next &gt;" onAction="#handleUsersNext"/>
+        </HBox>
+        <HBox spacing="10">
+            <Button text="Add" onAction="#handleAddUser"/>
+            <Button text="Edit" onAction="#handleEditUser"/>
+            <Button text="Delete" onAction="#handleDeleteUser"/>
+        </HBox>
+    </VBox>
+
+    <!-- Right: the current user (the one selected in the table) -->
+    <VBox spacing="10" prefWidth="430">
+        <Label fx:id="currentUserLabel" text="Select a user" style="-fx-font-size: 16; -fx-font-weight: bold;"/>
+
+        <Label text="Friends" style="-fx-font-weight: bold;"/>
+        <TableView fx:id="friendsTable" prefHeight="170">
+            <columns>
+                <TableColumn fx:id="friendUsernameColumn" text="Username" prefWidth="140"/>
+                <TableColumn fx:id="friendFirstNameColumn" text="First name" prefWidth="135"/>
+                <TableColumn fx:id="friendLastNameColumn" text="Last name" prefWidth="135"/>
+            </columns>
+        </TableView>
+        <HBox spacing="10" alignment="CENTER">
+            <Button text="&lt; Previous" onAction="#handleFriendsPrevious"/>
+            <Label fx:id="friendsPageLabel" text="Page 1 of 1"/>
+            <Button text="Next &gt;" onAction="#handleFriendsNext"/>
+        </HBox>
+
+        <Label text="Received requests" style="-fx-font-weight: bold;"/>
+        <TableView fx:id="requestsTable" prefHeight="170">
+            <columns>
+                <TableColumn fx:id="requestFromColumn" text="From" prefWidth="140"/>
+                <TableColumn fx:id="requestDateColumn" text="Date" prefWidth="150"/>
+                <TableColumn fx:id="requestStatusColumn" text="Status" prefWidth="120"/>
+            </columns>
+        </TableView>
+        <HBox spacing="10">
+            <Button text="Accept" onAction="#handleApprove"/>
+            <Button text="Reject" onAction="#handleReject"/>
+        </HBox>
+
+        <Label text="Send a friend request" style="-fx-font-weight: bold;"/>
+        <HBox spacing="10">
+            <TextField fx:id="receiverUsernameField" promptText="Username of the receiver" HBox.hgrow="ALWAYS"/>
+            <Button text="Send request" onAction="#handleSendRequest"/>
+        </HBox>
+    </VBox>
+</HBox>
