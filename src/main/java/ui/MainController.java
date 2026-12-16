@@ -22,6 +22,7 @@ import javafx.stage.Modality;
 import javafx.stage.Stage;
 import service.FriendRequestService;
 import service.FriendshipService;
+import service.ReportService;
 import service.UserService;
 import util.paging.Page;
 import util.paging.Pageable;
@@ -85,6 +86,7 @@ public class MainController implements Observer<EntityChangeEvent> {
     private UserService userService;
     private FriendshipService friendshipService;
     private FriendRequestService requestService;
+    private ReportService reportService;
     private int pageSize;
 
     private int usersPageNumber = 0;
@@ -125,13 +127,15 @@ public class MainController implements Observer<EntityChangeEvent> {
      * @param userService       the user service
      * @param friendshipService the friendship service
      * @param requestService    the friend request service
+     * @param reportService     the report service
      * @param pageSize          the number of rows on a page
      */
     public void setServices(UserService userService, FriendshipService friendshipService,
-                            FriendRequestService requestService, int pageSize) {
+                            FriendRequestService requestService, ReportService reportService, int pageSize) {
         this.userService = userService;
         this.friendshipService = friendshipService;
         this.requestService = requestService;
+        this.reportService = reportService;
         this.pageSize = pageSize;
         userService.addObserver(this);
         friendshipService.addObserver(this);
@@ -257,6 +261,16 @@ public class MainController implements Observer<EntityChangeEvent> {
         runSafely(() -> requestService.reject(selected.getId(), currentUser.getId()));
     }
 
+    /** Opens the Reports window for the current user. */
+    @FXML
+    private void handleOpenReports() {
+        if (currentUser == null) {
+            MessageAlert.showErrorMessage(stage(), "Select a user first.");
+            return;
+        }
+        showReportsWindow(currentUser);
+    }
+
     /**
      * Loads the current page of users. If the page became empty after a delete, moves one page back.
      * Selects again the current user if they are still on the page.
@@ -344,6 +358,26 @@ public class MainController implements Observer<EntityChangeEvent> {
             dialogStage.showAndWait();
         } catch (IOException e) {
             MessageAlert.showErrorMessage(stage(), "The edit window could not be opened: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Opens the Reports window for a user. The window does not block the main window.
+     *
+     * @param user the user whose reports are shown
+     */
+    private void showReportsWindow(User user) {
+        try {
+            FXMLLoader loader = new FXMLLoader(StartApplication.class.getResource("reports-view.fxml"));
+            Stage reportsStage = new Stage();
+            reportsStage.setTitle("Reports - " + user.getUsername());
+            reportsStage.initOwner(stage());
+            reportsStage.setScene(new Scene(loader.load()));
+            ReportsController controller = loader.getController();
+            controller.setService(reportService, reportsStage, user);
+            reportsStage.show();
+        } catch (IOException e) {
+            MessageAlert.showErrorMessage(stage(), "The reports window could not be opened: " + e.getMessage());
         }
     }
 

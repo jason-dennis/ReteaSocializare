@@ -40,7 +40,10 @@
 
     <!-- Right: the current user (the one selected in the table) -->
     <VBox spacing="10" prefWidth="430">
-        <Label fx:id="currentUserLabel" text="Select a user" style="-fx-font-size: 16; -fx-font-weight: bold;"/>
+        <HBox spacing="10" alignment="CENTER_LEFT">
+            <Label fx:id="currentUserLabel" text="Select a user" style="-fx-font-size: 16; -fx-font-weight: bold;"/>
+            <Button text="Reports" onAction="#handleOpenReports"/>
+        </HBox>
 
         <Label text="Friends" style="-fx-font-weight: bold;"/>
         <TableView fx:id="friendsTable" prefHeight="170">

@@ -17,6 +17,7 @@ import repository.RepositoryFactory;
 import service.FriendRequestService;
 import service.FriendshipService;
 import service.NetworkService;
+import service.ReportService;
 import service.UserService;
 import service.observer.GraphEventPublisher;
 import service.strategy.StrategyFactory.StrategyType;
@@ -45,6 +46,7 @@ public class StartApplication extends Application {
         UserService userService;
         FriendshipService friendshipService;
         FriendRequestService requestService;
+        ReportService reportService;
         int pageSize;
         try {
             AppConfig config = AppConfig.load("config.properties");
@@ -70,6 +72,7 @@ public class StartApplication extends Application {
             friendshipService = new FriendshipService(friendshipRepository, userRepository,
                     new FriendshipValidator(), publisher);
             requestService = new FriendRequestService(requestRepository, userRepository, friendshipService);
+            reportService = new ReportService(userRepository, friendshipRepository, requestRepository);
 
             NetworkService networkService = new NetworkService(userRepository, friendshipRepository, StrategyType.BFS);
             publisher.subscribe(networkService);
@@ -87,7 +90,7 @@ public class StartApplication extends Application {
         stage.setScene(scene);
 
         MainController controller = loader.getController();
-        controller.setServices(userService, friendshipService, requestService, pageSize);
+        controller.setServices(userService, friendshipService, requestService, reportService, pageSize);
 
         stage.show();
     }
